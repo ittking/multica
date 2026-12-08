@@ -536,9 +536,9 @@ export function ChatThreadList({
                 role="img"
                 aria-label={providerName}
                 title={providerName}
-                className="absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full border border-border bg-background text-foreground"
+                className="absolute right-0 bottom-0 size-2.5 overflow-hidden rounded-[50%] text-foreground"
               >
-                <ProviderLogo provider={provider} className="size-3" />
+                <ProviderLogo provider={provider} className="block size-full object-cover" />
               </span>
             )}
           </span>

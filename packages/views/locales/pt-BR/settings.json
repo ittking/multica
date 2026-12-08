@@ -612,6 +612,7 @@
   },
   "chat": {
     "floating_label": "Janela de chat flutuante",
+    "runtime_badges_label": "Mostrar selos de CLI na lista de conversas",
     "floating_hint": "Mostrar o botão de chat flutuante em todas as páginas.",
     "ask_agent_label": "Agente do Perguntar ao Multica",
     "ask_agent_hint": "O agente usado ao iniciar um novo chat pela barra inferior neste espaço de trabalho.",

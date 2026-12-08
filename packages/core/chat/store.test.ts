@@ -260,6 +260,21 @@ describe("chat store — floating window preference", () => {
   });
 });
 
+describe("chat store — conversation CLI badges", () => {
+  it("defaults off and restores both enabled and disabled preferences", () => {
+    const storage = memStorage();
+    const store = createChatStore({ storage });
+    expect(store.getState().runtimeBadgesEnabled).toBe(false);
+
+    store.getState().setRuntimeBadgesEnabled(true);
+    const reopened = createChatStore({ storage });
+    expect(reopened.getState().runtimeBadgesEnabled).toBe(true);
+
+    reopened.getState().setRuntimeBadgesEnabled(false);
+    expect(createChatStore({ storage }).getState().runtimeBadgesEnabled).toBe(false);
+  });
+});
+
 describe("chat store — bottom bar chips", () => {
   const BAR_KEY = "multica:chat:bar";
 

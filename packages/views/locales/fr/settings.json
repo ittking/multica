@@ -612,6 +612,7 @@
   },
   "chat": {
     "floating_label": "Fenêtre de discussion flottante",
+    "runtime_badges_label": "Afficher les badges CLI dans la liste des conversations",
     "floating_hint": "Afficher le bouton de chat flottant sur chaque page.",
     "ask_agent_label": "Agent de Demander à Multica",
     "ask_agent_hint": "L'agent avec lequel démarre une nouvelle discussion depuis la barre du bas, dans cet espace de travail.",

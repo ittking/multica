@@ -91,6 +91,7 @@ export function PreferencesTab() {
           <CommentImageLayoutRow />
           <AutoFoldLongCommentsRow />
           <FloatingChatRow />
+          <ChatRuntimeBadgesRow />
           <QuickChatAgentRow />
         </SettingsCard>
       </SettingsSection>
@@ -350,6 +351,18 @@ function FloatingChatRow() {
         onCheckedChange={(checked) => setEnabled(checked)}
         aria-label={t(($) => $.chat.floating_label)}
       />
+    </SettingsRow>
+  );
+}
+
+function ChatRuntimeBadgesRow() {
+  const { t } = useT("settings");
+  const enabled = useChatStore((s) => s.runtimeBadgesEnabled);
+  const setEnabled = useChatStore((s) => s.setRuntimeBadgesEnabled);
+  const label = t(($) => $.chat.runtime_badges_label);
+  return (
+    <SettingsRow label={label}>
+      <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={label} />
     </SettingsRow>
   );
 }

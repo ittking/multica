@@ -50,10 +50,12 @@ vi.mock("@multica/core/i18n/react", async () => {
 });
 
 // The chat store is registered by the app shell; a callable stand-in with the
-// Zustand shape is enough for the one toggle this page owns.
+// Zustand shape is enough for the chat toggles this page owns.
 const chatState = vi.hoisted(() => ({
   floatingChatEnabled: true,
   setFloatingChatEnabled: vi.fn(),
+  runtimeBadgesEnabled: false,
+  setRuntimeBadgesEnabled: vi.fn(),
 }));
 vi.mock("@multica/core/chat", () => ({
   useChatStore: Object.assign(
@@ -364,6 +366,11 @@ describe("PreferencesTab — Comments & chat", () => {
 
     await user.click(screen.getByRole("switch", { name: enSettings.chat.floating_label }));
     expect(chatState.setFloatingChatEnabled).toHaveBeenCalledWith(false);
+
+    const badges = screen.getByRole("switch", { name: enSettings.chat.runtime_badges_label });
+    expect(badges).not.toBeChecked();
+    await user.click(badges);
+    expect(chatState.setRuntimeBadgesEnabled).toHaveBeenCalledWith(true, expect.anything());
     expect(mockToastSuccess).not.toHaveBeenCalled();
   });
 });

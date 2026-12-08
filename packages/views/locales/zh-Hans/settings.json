@@ -606,6 +606,7 @@
   },
   "chat": {
     "floating_label": "悬浮聊天窗",
+    "runtime_badges_label": "在会话列表显示 CLI 图标",
     "floating_hint": "在每个页面显示悬浮聊天按钮。",
     "ask_agent_label": "\"问 Multica\"的智能体",
     "ask_agent_hint": "在此工作区从底栏发起新对话时使用的智能体。",

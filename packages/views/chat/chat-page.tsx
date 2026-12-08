@@ -88,6 +88,7 @@ export function ChatPage() {
   // can rehydrate the store before this page observes the destination URL.
   const isCurrentChatRoute = pathname === wsPaths.chat();
   const isCompact = useIsCompact();
+  const runtimeBadgesEnabled = useChatStore((s) => s.runtimeBadgesEnabled);
 
   const isSurfaceActive = isCurrentChatRoute && getCurrentSlug() === workspaceSlug;
   const c = useChatController({
@@ -400,7 +401,7 @@ export function ChatPage() {
         onSelectSession={handleSelect}
         onArchive={handleArchive}
         onPrefetchSession={prefetchSession}
-        showRuntimeBadge
+        showRuntimeBadge={runtimeBadgesEnabled}
         folderControls={{
           ...folderExpansion,
           folders: chatFolders.folders,
