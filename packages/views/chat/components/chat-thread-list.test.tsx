@@ -63,6 +63,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 
 import { ChatThreadList } from "./chat-thread-list";
 import { SESSION_LIST_VIRTUALIZE_AFTER } from "./session-history-list";
+import { useChatFolderExpansion } from "./use-chat-folder-expansion";
 
 const TEST_RESOURCES = { en: { chat: enChat, issues: enIssues } };
 
@@ -93,6 +94,23 @@ const sessions: ChatSession[] = [
   makeSession({ id: "s3", updated_at: "2026-07-08T01:00:00Z" }),
 ];
 
+type ThreadListProps = ComponentProps<typeof ChatThreadList>;
+type TestFolderControls = Omit<NonNullable<ThreadListProps["folderControls"]>, "expandedFolders" | "onToggleFolder">;
+
+function TestThreadList({
+  folderControls,
+  showList,
+  ...props
+}: Omit<ThreadListProps, "folderControls"> & {
+  folderControls?: TestFolderControls;
+  showList: boolean;
+}) {
+  const expansion = useChatFolderExpansion(props.sessions, props.activeSessionId);
+  return showList ? (
+    <ChatThreadList {...props} folderControls={folderControls && { ...folderControls, ...expansion }} />
+  ) : null;
+}
+
 function renderList(
   activeSessionId: string | null,
   {
@@ -108,13 +126,13 @@ function renderList(
     onPrefetchSession?: ReturnType<typeof vi.fn<(sessionId: string) => void>>;
     renderedSessions?: ChatSession[];
     renderedAgents?: Agent[];
-    folderControls?: ComponentProps<typeof ChatThreadList>["folderControls"];
+    folderControls?: TestFolderControls;
   } = {},
 ) {
-  const makeUi = (list: ChatSession[], activeId: string | null) => (
+  const makeUi = (list: ChatSession[], activeId: string | null, showList = true) => (
     <VirtuosoMockContext.Provider value={{ viewportHeight: 560, itemHeight: 56 }}>
       <I18nProvider locale="en" resources={TEST_RESOURCES}>
-        <ChatThreadList
+        <TestThreadList
           sessions={list}
           agents={renderedAgents}
           activeSessionId={activeId}
@@ -122,6 +140,7 @@ function renderList(
           onArchive={onArchive}
           onPrefetchSession={onPrefetchSession}
           folderControls={folderControls}
+          showList={showList}
         />
       </I18nProvider>
     </VirtuosoMockContext.Provider>
@@ -132,8 +151,8 @@ function renderList(
     onArchive,
     onSelectSession,
     onPrefetchSession,
-    rerenderList: (list: ChatSession[], activeId: string | null = activeSessionId) =>
-      view.rerender(makeUi(list, activeId)),
+    rerenderList: (list: ChatSession[], activeId: string | null = activeSessionId, showList = true) =>
+      view.rerender(makeUi(list, activeId, showList)),
   };
 }
 
@@ -176,7 +195,7 @@ describe("ChatThreadList folder expansion", () => {
     expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("starts closed and follows selection when session data arrives, changes, or clears", () => {
+  it("opens each newly selected folder without collapsing folders already open", () => {
     const { rerenderList } = renderList(null, { renderedSessions: [], folderControls });
     expect(workFolder()).toHaveAttribute("aria-expanded", "false");
     expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
@@ -187,10 +206,31 @@ describe("ChatThreadList folder expansion", () => {
     expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
 
     rerenderList(groupedSessions, "personal-chat");
-    expect(workFolder()).toHaveAttribute("aria-expanded", "false");
+    expect(workFolder()).toHaveAttribute("aria-expanded", "true");
     expect(personalFolder()).toHaveAttribute("aria-expanded", "true");
 
     rerenderList(groupedSessions, "ungrouped-chat");
+    expect(workFolder()).toHaveAttribute("aria-expanded", "true");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps manual folder choices when opening an ungrouped chat until the page is remounted", () => {
+    const options = { renderedSessions: groupedSessions, folderControls };
+    const first = renderList("work-chat", options);
+    fireEvent.click(personalFolder());
+
+    first.rerenderList(groupedSessions, "ungrouped-chat");
+    expect(workFolder()).toHaveAttribute("aria-expanded", "true");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "true");
+
+    first.rerenderList(groupedSessions, "ungrouped-chat", false);
+    expect(screen.queryByRole("button", { name: /^Work\s*\d$/ })).not.toBeInTheDocument();
+    first.rerenderList(groupedSessions, null);
+    expect(workFolder()).toHaveAttribute("aria-expanded", "true");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "true");
+
+    first.unmount();
+    renderList("ungrouped-chat", options);
     expect(workFolder()).toHaveAttribute("aria-expanded", "false");
     expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
   });

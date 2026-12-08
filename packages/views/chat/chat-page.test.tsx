@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useAppearanceStore } from "@multica/core/appearance";
-import type { Agent } from "@multica/core/types";
+import type { Agent, ChatSession } from "@multica/core/types";
 import { I18nProvider } from "@multica/core/i18n/react";
 import enCommon from "../locales/en/common.json";
 import enChat from "../locales/en/chat.json";
@@ -70,12 +70,15 @@ vi.mock("./components/chat-thread-list", () => ({
     activeSessionId,
     onSelectSession,
     onArchive,
+    folderControls,
   }: {
     activeSessionId: string | null;
     onSelectSession: (s: { id: string; agent_id: string }) => void;
     onArchive: (s: { id: string; agent_id: string }) => void;
+    folderControls: { expandedFolders: ReadonlySet<string> };
   }) => (
     <div>
+      <output aria-label="Expanded chat folders">{[...folderControls.expandedFolders].join(", ")}</output>
       <button
         type="button"
         onClick={() => onSelectSession({ id: "session-9", agent_id: "agent-9" })}
@@ -178,6 +181,7 @@ const storeRef = vi.hoisted(() => ({
 }));
 const storeListeners = vi.hoisted(() => new Set<() => void>());
 const availableAgentsRef = vi.hoisted(() => ({ current: [] as Agent[] }));
+const chatSessionsRef = vi.hoisted(() => ({ current: [] as ChatSession[] }));
 const agentsSettledRef = vi.hoisted(() => ({ current: true }));
 const mockStartNewChat = vi.hoisted(() => vi.fn());
 const mockToastError = vi.hoisted(() => vi.fn());
@@ -213,7 +217,7 @@ vi.mock("./components/use-chat-controller", async () => {
       agents: availableAgentsRef.current,
       availableAgents: availableAgentsRef.current,
       agentsSettled: agentsSettledRef.current,
-      sessions: [],
+      sessions: chatSessionsRef.current,
       activeSessionId: useSyncExternalStore(
         subscribeToStore,
         () => storeRef.current,
@@ -331,6 +335,7 @@ beforeEach(() => {
   storeRef.current = { activeSessionId: null };
   storeListeners.clear();
   availableAgentsRef.current = [agent];
+  chatSessionsRef.current = [];
   agentsSettledRef.current = true;
   platformWorkspace.slug = "acme";
   layout.width = DESKTOP;
@@ -341,6 +346,20 @@ beforeEach(() => {
 });
 
 describe("ChatPage URL synchronization", () => {
+  it("opens only the linked folder when the previous session is still in storage", () => {
+    const session = (id: string, folderId: string): ChatSession => ({
+      id, folder_id: folderId, workspace_id: "ws-1", agent_id: "agent-1",
+      creator_id: "user-1", title: id, status: "active", has_unread: false,
+      created_at: "", updated_at: "",
+    });
+    chatSessionsRef.current = [session("old-session", "old-folder"), session("session-1", "linked-folder")];
+    storeRef.current = { activeSessionId: "old-session" };
+
+    renderPage("session=session-1", { strict: true });
+
+    expect(screen.getByLabelText("Expanded chat folders")).toHaveTextContent(/^linked-folder$/);
+  });
+
   it.each(["/globex/issues", "/acme/issues"])(
     "does not redirect back to chat when the retained page observes %s",
     (pathname) => {

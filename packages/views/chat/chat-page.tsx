@@ -41,6 +41,7 @@ import { ChatThreadList } from "./components/chat-thread-list";
 import { ChatSessionHeader } from "./components/chat-session-header";
 import { EmptyState } from "./components/chat-empty-state";
 import { ChatFolderDialog, type ChatFolderAction } from "./components/chat-folder-dialog";
+import { useChatFolderExpansion } from "./components/use-chat-folder-expansion";
 import { NewChatMenu } from "./components/new-chat-button";
 import { useChatController } from "./components/use-chat-controller";
 import { useChatAnnotations } from "./components/use-chat-annotations";
@@ -313,6 +314,9 @@ export function ChatPage() {
 
   const [folderAction, setFolderAction] = useState<ChatFolderAction | null>(null);
   const chatFolders = useChatFolders();
+  // Keep expansion across compact-pane switches. Follow the URL so a stale
+  // session restored from storage cannot open the wrong folder on refresh.
+  const folderExpansion = useChatFolderExpansion(c.sessions, isSurfaceActive ? urlSession : null);
   const createChat = useCreateChatSession();
   const chatAgents = c.agentsSettled ? c.availableAgents : [];
   const creatingChat = useRef(false);
@@ -397,6 +401,7 @@ export function ChatPage() {
         onArchive={handleArchive}
         onPrefetchSession={prefetchSession}
         folderControls={{
+          ...folderExpansion,
           folders: chatFolders.folders,
           error: chatFolders.error,
           chatAgents,
