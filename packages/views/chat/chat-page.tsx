@@ -400,6 +400,7 @@ export function ChatPage() {
         onSelectSession={handleSelect}
         onArchive={handleArchive}
         onPrefetchSession={prefetchSession}
+        showRuntimeBadge
         folderControls={{
           ...folderExpansion,
           folders: chatFolders.folders,

@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import userEvent from "@testing-library/user-event";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { I18nProvider } from "@multica/core/i18n/react";
-import type { Agent, ChatSession } from "@multica/core/types";
+import type { Agent, AgentRuntime, ChatSession } from "@multica/core/types";
 import enChat from "../../locales/en/chat.json";
 import enIssues from "../../locales/en/issues.json";
 
@@ -20,6 +20,7 @@ import enIssues from "../../locales/en/issues.json";
 
 const setActiveSession = vi.fn();
 const archiveMutate = vi.fn();
+let runtimes: Pick<AgentRuntime, "id" | "provider">[] = [];
 
 vi.mock("../../common/actor-avatar", () => ({
   ActorAvatar: ({ actorId }: { actorId: string }) => (
@@ -31,7 +32,8 @@ vi.mock("@multica/core/hooks", () => ({
   useWorkspaceId: () => "ws-1",
 }));
 
-vi.mock("@multica/core/agents", () => ({
+vi.mock("@multica/core/agents", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@multica/core/agents")>(),
   useWorkspacePresenceMap: () => ({ byAgent: new Map() }),
 }));
 
@@ -55,8 +57,10 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
   return {
     ...actual,
-    useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
-      queryKey.includes("my-wakeups") ? { data: [] } : { data: { tasks: [] } },
+    useQuery: ({ queryKey, enabled }: { queryKey: readonly unknown[]; enabled?: boolean }) => {
+      if (queryKey[0] === "runtimes") return { data: enabled ? runtimes : undefined };
+      return queryKey.includes("my-wakeups") ? { data: [] } : { data: { tasks: [] } };
+    },
     useQueryClient: () => ({ setQueryData: vi.fn(), invalidateQueries: vi.fn() }),
   };
 });
@@ -119,6 +123,7 @@ function renderList(
     onPrefetchSession = vi.fn(),
     renderedSessions = sessions,
     renderedAgents = [agent],
+    showRuntimeBadge,
     folderControls,
   }: {
     onArchive?: ReturnType<typeof vi.fn<(session: ChatSession) => void>>;
@@ -126,6 +131,7 @@ function renderList(
     onPrefetchSession?: ReturnType<typeof vi.fn<(sessionId: string) => void>>;
     renderedSessions?: ChatSession[];
     renderedAgents?: Agent[];
+    showRuntimeBadge?: boolean;
     folderControls?: TestFolderControls;
   } = {},
 ) {
@@ -139,6 +145,7 @@ function renderList(
           onSelectSession={onSelectSession}
           onArchive={onArchive}
           onPrefetchSession={onPrefetchSession}
+          showRuntimeBadge={showRuntimeBadge}
           folderControls={folderControls}
           showList={showList}
         />
@@ -157,6 +164,53 @@ function renderList(
 }
 
 const ARCHIVE_LABEL = enChat.list.archive;
+
+describe("ChatThreadList runtime badge", () => {
+  beforeEach(() => {
+    runtimes = [{ id: "codex-runtime", provider: "codex" }, { id: "claude-runtime", provider: "claude" }];
+  });
+
+  it("shows the bound provider on both copies of a grouped session", () => {
+    renderList("grouped", {
+      showRuntimeBadge: true,
+      renderedAgents: [{ ...agent, runtime_id: "codex-runtime", model: "custom-model" }],
+      renderedSessions: [makeSession({ id: "grouped", folder_id: "folder-1" })],
+      folderControls: {
+        folders: [{ id: "folder-1", name: "Work" }],
+        error: false,
+        chatAgents: [],
+        userId: "user-1",
+        creatingChat: false,
+        onCreateChat: vi.fn(),
+        onRetry: vi.fn(),
+        onAction: vi.fn(),
+        onDrop: vi.fn(),
+      },
+    });
+
+    expect(screen.getAllByRole("img", { name: "Codex" })).toHaveLength(2);
+    expect(screen.queryByRole("img", { name: "Claude" })).not.toBeInTheDocument();
+  });
+
+  it("omits avatars' badges for unbound agents and runtimes absent from the workspace list", () => {
+    renderList(null, {
+      showRuntimeBadge: true,
+      renderedAgents: [
+        { ...agent, runtime_id: "codex-runtime", runtime_bound: false },
+        { ...agent, id: "hidden", runtime_id: "hidden-runtime" },
+      ],
+      renderedSessions: [makeSession({ id: "unbound" }), makeSession({ id: "hidden", agent_id: "hidden" })],
+    });
+
+    expect(screen.getByText("Chat hidden")).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("keeps the badge off for lists that do not opt in", () => {
+    renderList(null, { renderedAgents: [{ ...agent, runtime_id: "codex-runtime" }] });
+    expect(screen.queryByRole("img", { name: "Codex" })).not.toBeInTheDocument();
+  });
+});
 
 describe("ChatThreadList folder expansion", () => {
   const groupedSessions = [

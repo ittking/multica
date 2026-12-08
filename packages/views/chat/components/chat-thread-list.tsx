@@ -32,7 +32,9 @@ import { copyText } from "@multica/ui/lib/clipboard";
 import { toast } from "sonner";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { paths, useWorkspaceSlug } from "@multica/core/paths";
-import { useWorkspacePresenceMap } from "@multica/core/agents";
+import { isAgentRuntimeBound, useWorkspacePresenceMap } from "@multica/core/agents";
+import { providerDisplayName } from "@multica/core/runtimes";
+import { runtimeListOptions } from "@multica/core/runtimes/queries";
 import { api } from "@multica/core/api";
 import {
   pendingChatTasksOptions,
@@ -66,6 +68,7 @@ import { SessionHistoryList } from "./session-history-list";
 import { SessionRenameInput } from "./session-rename-input";
 import type { ChatFolderAction } from "./chat-folder-dialog";
 import { NewChatMenu } from "./new-chat-button";
+import { ProviderLogo } from "../../runtimes/components/provider-logo";
 
 const CHAT_SESSION_DRAG_TYPE = "application/x-multica-chat-session";
 
@@ -115,6 +118,7 @@ export function ChatThreadList({
   onSelectSession,
   onArchive,
   onPrefetchSession,
+  showRuntimeBadge = false,
   folderControls,
 }: {
   sessions: ChatSession[];
@@ -127,6 +131,7 @@ export function ChatThreadList({
   onArchive: (session: ChatSession) => void;
   /** Warm a session's messages and context on pointer hover or keyboard focus. */
   onPrefetchSession?: (sessionId: string) => void;
+  showRuntimeBadge?: boolean;
   folderControls?: {
     folders: ChatFolder[];
     expandedFolders: ReadonlySet<string>;
@@ -157,6 +162,14 @@ export function ChatThreadList({
   const openInNewTab = navigation?.openInNewTab;
   const getShareableUrl = navigation?.getShareableUrl;
   const agentById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
+  const { data: runtimes } = useQuery({
+    ...runtimeListOptions(wsId ?? ""),
+    enabled: showRuntimeBadge && !!wsId,
+  });
+  const runtimeProviders = useMemo(
+    () => new Map(runtimes?.map((runtime) => [runtime.id, runtime.provider])),
+    [runtimes],
+  );
 
   // Split the flat cache locally: active chats fill the default history view,
   // archived chats fill the "Archived" view. Both sorted pinned-first (then by
@@ -376,6 +389,10 @@ export function ChatThreadList({
     const isCurrent = session.id === activeSessionId;
     const agent = agentById.get(session.agent_id) ?? null;
     const agentName = agent?.name.trim() || null;
+    const provider = showRuntimeBadge && agent && isAgentRuntimeBound(agent)
+      ? runtimeProviders.get(agent.runtime_id)?.trim()
+      : undefined;
+    const providerName = provider ? providerDisplayName(provider) : undefined;
     const pendingTask = pendingTaskBySessionId.get(session.id);
     const isRunning = !!pendingTask;
     // Only "offline" (definitively long-offline) downgrades typing → waiting.
@@ -512,7 +529,19 @@ export function ChatThreadList({
         {/* Thin ring keeps photo + fallback avatars reading as the same circle
             (the fallback's faint bg otherwise looks smaller). */}
         {agent ? (
-          <ActorAvatar actorType="agent" actorId={agent.id} size="lg" enableHoverCard className="ring-1 ring-inset ring-border" />
+          <span className="relative inline-flex shrink-0">
+            <ActorAvatar actorType="agent" actorId={agent.id} size="lg" enableHoverCard className="ring-1 ring-inset ring-border" />
+            {provider && (
+              <span
+                role="img"
+                aria-label={providerName}
+                title={providerName}
+                className="absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full border border-border bg-background text-foreground"
+              >
+                <ProviderLogo provider={provider} className="size-3" />
+              </span>
+            )}
+          </span>
         ) : (
           <span className="size-8 shrink-0" />
         )}
