@@ -135,6 +135,17 @@ function hasUploadingNode(editor: Editor): boolean {
   return found;
 }
 
+function draftImages(doc: PMNode) {
+  let count = 0;
+  const pending = new Set<string>();
+  doc.descendants((node) => {
+    if (node.type.name !== "image") return;
+    count++;
+    if (node.attrs.uploading && typeof node.attrs.uploadId === "string") pending.add(node.attrs.uploadId);
+  });
+  return { count, pending };
+}
+
 /** Inside a NodeView's own controls, which handle their clicks. The editable
  *  content a NodeView hosts (a table's cells) is not: its links are the
  *  editor's, unless they sit in a NodeView of their own (a mention). */
@@ -170,6 +181,9 @@ interface ContentEditorBaseProps {
    * rebuilt. Hosts with no persistence may ignore it.
    */
   onUploadFile?: (file: File, uploadId: string) => Promise<UploadResult | null>;
+  /** Treat draft images as inline editing units, matching their compact preview. */
+  inlineImages?: boolean;
+  onImageUploadRemoved?: (id: string) => void;
   /**
    * Character count above which a plain-text paste is uploaded as a
    * `pasted-text.txt` attachment instead of being inserted as body text.
@@ -370,6 +384,7 @@ interface ContentEditorRef {
     uploadId: string;
     filename: string;
     size?: number;
+    contentType?: string;
   }) => boolean;
   /**
    * Turn a placeholder into the finished attachment, in place. False when this
@@ -427,6 +442,8 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
       onEnter,
       onBlur,
       onUploadFile,
+      inlineImages = false,
+      onImageUploadRemoved,
       pasteAsFileThreshold,
       onUploadingChange,
       showBubbleMenu = true,
@@ -665,6 +682,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
         onSubmitRef,
         onEnterRef,
         onUploadFileRef,
+        inlineImages,
         pasteAsFileThresholdRef,
         disableMentions,
         mentionMode,
@@ -788,14 +806,14 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
           ? "markdown"
           : undefined,
       extensions,
-      onUpdate: ({ editor: ed }) => {
+      onUpdate: ({ editor: ed, transaction }) => {
         if (!onUpdateRef.current) return;
         pendingBaseRef.current = documentBaseRef.current;
         if (flushPendingOnUnmountRef.current) {
           pendingFlushRef.current = { editor: ed, doc: ed.state.doc };
         }
         if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => {
+        const emitUpdate = () => {
           debounceRef.current = undefined;
           pendingFlushRef.current = null;
           const base = pendingBaseRef.current ?? documentBaseRef.current;
@@ -804,7 +822,22 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
           if (md === lastEmittedRef.current) return;
           lastEmittedRef.current = md;
           onUpdateRef.current?.(md, base);
-        }, debounceMs);
+        };
+        if (inlineImages && transaction) {
+          const before = draftImages(transaction.before);
+          if (before.count > 0) {
+            const after = draftImages(ed.state.doc);
+            if (after.count < before.count) {
+              for (const id of before.pending) {
+                if (!after.pending.has(id)) onImageUploadRemoved?.(id);
+              }
+              // A keyboard deletion can be followed immediately by a reload.
+              emitUpdate();
+              return;
+            }
+          }
+        }
+        debounceRef.current = setTimeout(emitUpdate, debounceMs);
       },
       onFocus: () => {
         caretPlacedRef.current = true;

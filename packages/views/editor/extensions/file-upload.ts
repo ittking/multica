@@ -33,7 +33,8 @@ function findUploadNode(editor: any, uploadId: string): { pos: number; node: any
 export function removeUploadNode(editor: any, uploadId: string): boolean {
   const hit = findUploadNode(editor, uploadId);
   if (!hit) return false;
-  editor.view.dispatch(editor.state.tr.delete(hit.pos, hit.pos + hit.node.nodeSize));
+  // A failed or cancelled upload cannot be restored by Undo.
+  editor.view.dispatch(editor.state.tr.delete(hit.pos, hit.pos + hit.node.nodeSize).setMeta("addToHistory", false));
   return true;
 }
 
@@ -67,11 +68,9 @@ export function settleUploadNode(editor: any, uploadId: string, result: UploadRe
       uploadId: null,
     });
   } else if (isImage) {
-    tr.replaceWith(
-      hit.pos,
-      hit.pos + hit.node.nodeSize,
-      editor.schema.nodes.image.create({ src: href, alt: result.filename, uploading: false }),
-    );
+    const image = editor.schema.nodes.image.create({ src: href, alt: result.filename, uploading: false });
+    const replacement = image.isInline ? editor.schema.nodes.paragraph.create(null, image) : image;
+    tr.replaceWith(hit.pos, hit.pos + hit.node.nodeSize, replacement);
   } else {
     tr.setNodeMarkup(hit.pos, undefined, {
       ...hit.node.attrs,
@@ -88,19 +87,24 @@ export function settleUploadNode(editor: any, uploadId: string, result: UploadRe
  * Write a placeholder for an upload this document is not showing yet.
  *
  * Used when a composer reopens over an upload a previous mount started: the
- * bytes are gone with that mount, so there is no preview to render and the
- * card is all we can honestly draw — {@link settleUploadNode} promotes it to
- * an image if that is what arrives.
+ * bytes are gone with that mount, so show a loading marker. In an inline
+ * composer the stored MIME type can identify an image before it settles.
  */
 
 export function insertUploadPlaceholder(
   editor: any,
-  upload: { uploadId: string; filename: string; size?: number },
+  upload: { uploadId: string; filename: string; size?: number; contentType?: string },
 ): boolean {
   // Idempotent: already drawn counts as success, so a caller retrying until
   // it lands cannot be fooled into retrying forever by its own first insert.
   if (findUploadNode(editor, upload.uploadId)) return true;
   const endPos = editor.state.doc.content.size;
+  if (editor.schema.nodes.image?.isInline && upload.contentType?.startsWith("image/")) {
+    return editor.commands.insertContentAt(endPos, {
+      type: "paragraph",
+      content: [{ type: "image", attrs: { alt: upload.filename, uploading: true, uploadId: upload.uploadId } }],
+    });
+  }
   editor
     .chain()
     .insertContentAt(endPos, {
@@ -217,7 +221,7 @@ export async function uploadAndInsertFile(
       editor.chain().focus().insertContentAt(pos, { type: "image", attrs: imgAttrs }).run();
     } else {
       editor.chain().focus().setImage(imgAttrs).run();
-      moveSelectionToParagraphAfterImage(editor, blobUrl);
+      if (!editor.schema.nodes.image.isInline) moveSelectionToParagraphAfterImage(editor, blobUrl);
     }
 
     // Reserve the image box ASAP so the async decode doesn't shift layout.

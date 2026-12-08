@@ -49,6 +49,8 @@ export interface StartUploadArgs {
    * re-check its draft still tracks `clientUploadId` before writing the result.
    */
   onSettled: (outcome: UploadOutcome) => void;
+  /** Releases any caller awaiting the upload when it is explicitly removed. */
+  onAbort?: () => void;
 }
 
 const controllers = new Map<string, AbortController>();
@@ -65,9 +67,11 @@ export function startUpload({
   api,
   ctx,
   onSettled,
+  onAbort,
 }: StartUploadArgs): void {
   const controller = new AbortController();
   controllers.set(clientUploadId, controller);
+  if (onAbort) controller.signal.addEventListener("abort", onAbort, { once: true });
 
   void (async () => {
     try {
@@ -80,7 +84,7 @@ export function startUpload({
         },
         controller.signal,
       );
-      onSettled({ clientUploadId, status: "uploaded", attachment });
+      if (!controller.signal.aborted) onSettled({ clientUploadId, status: "uploaded", attachment });
     } catch (err) {
       // An abort is not a failure: leave the placeholder untouched. It stays
       // `uploading` for the rest of the session and is dropped on the next

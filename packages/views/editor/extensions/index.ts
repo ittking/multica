@@ -45,7 +45,8 @@ import {
   STARTER_KIT_OPTIONS,
 } from "../schema";
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import type { AnyExtension } from "@tiptap/core";
+import type { AnyExtension, Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import type { UploadResult } from "@multica/core/hooks/use-file-upload";
 import { shouldAutoLink } from "@multica/ui/markdown/linkify";
 import { BaseMentionExtension } from "./mention-extension";
@@ -89,6 +90,30 @@ export const ImageExtension = ImageSchema.extend({
   },
 });
 
+function deleteAdjacentImage(editor: Editor, direction: "backward" | "forward"): boolean {
+  const { selection, tr } = editor.state;
+  const selected = selection instanceof NodeSelection;
+  if (!selected && !selection.empty) return false;
+  const node = selected ? selection.node
+    : direction === "backward" ? selection.$from.nodeBefore : selection.$from.nodeAfter;
+  if (node?.type.name !== "image") return false;
+  const from = selection.from - (!selected && direction === "backward" ? node.nodeSize : 0);
+  if (node.attrs.uploading) tr.setMeta("addToHistory", false);
+  editor.view.dispatch(tr.delete(from, from + node.nodeSize));
+  return true;
+}
+
+export const InlineImageExtension = ImageExtension.extend({
+  priority: 101,
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      Backspace: () => deleteAdjacentImage(this.editor, "backward"),
+      Delete: () => deleteAdjacentImage(this.editor, "forward"),
+    };
+  },
+}).configure({ inline: true });
+
 export interface EditorCollaboration {
   document: Y.Doc;
   provider: { awareness: Awareness | null };
@@ -97,6 +122,7 @@ export interface EditorCollaboration {
 }
 
 export interface EditorExtensionsOptions {
+  inlineImages?: boolean;
   /**
    * Placeholder text, or a getter for it. Prefer a getter when the value can
    * change over the editor's lifetime: Tiptap's Placeholder snapshots a string
@@ -192,7 +218,7 @@ export function createEditorExtensions(
     // linkOnPaste relies on Link's handlePaste plugin firing first;
     // markdownPaste's handlePaste is a catch-all that returns true.
     LinkExtension,
-    ImageExtension,
+    options.inlineImages ? InlineImageExtension : ImageExtension,
     // renderWrapper wraps the table in `<div class="tableWrapper">` (the same
     // wrapper the resizable NodeView emits), which prose.css styles with
     // `overflow-x: auto`. Without it a wide table is a bare <table> that can't

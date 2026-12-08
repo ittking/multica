@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { use } from "react";
+import { ComposerImagePreviewContext } from "../../editor/extensions/image-view";
 import { I18nProvider } from "@multica/core/i18n/react";
 import type { UploadResult } from "@multica/core/hooks/use-file-upload";
 import enCommon from "../../locales/en/common.json";
@@ -38,6 +40,7 @@ const editorState = vi.hoisted(() => ({
   markdown: "",
   uploadingNodes: [] as Array<{ attrs: { uploading?: boolean } }>,
 }));
+const imageRemoved = vi.hoisted<{ current?: () => void }>(() => ({}));
 const editorInstance = vi.hoisted<{ current: unknown }>(() => ({ current: null }));
 const onCreateFired = vi.hoisted(() => ({ value: false }));
 const transactionListeners = vi.hoisted(() => ({ current: [] as Array<() => void> }));
@@ -168,9 +171,10 @@ vi.mock("@tiptap/react", () => ({
     }
     return editorInstance.current;
   },
-  EditorContent: ({ className }: { className?: string }) => (
-    <div className={className} data-testid="editor-content" />
-  ),
+  EditorContent: ({ className }: { className?: string }) => {
+    imageRemoved.current = use(ComposerImagePreviewContext)?.onRemove;
+    return <div className={className} data-testid="editor-content" />;
+  },
 }));
 
 vi.mock("@multica/core/chat", () => {
@@ -306,6 +310,19 @@ describe("ChatInput draft isolation across a composer switch (real debounce)", (
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("commits an explicit image removal before the editor debounce can fire", () => {
+    const previous = "Draft text\n\n![Screenshot](/api/attachments/shot/download)";
+    store().inputDrafts["__new__"] = previous;
+    render(element());
+
+    type("Draft text");
+    expect(store().inputDrafts["__new__"]).toBe(previous);
+
+    expect(imageRemoved.current).toBeDefined();
+    act(() => { imageRemoved.current?.(); });
+    expect(store().inputDrafts["__new__"]).toBe("Draft text");
   });
 
   it("preserves unflushed typing when a starter is clicked inside the debounce window", async () => {

@@ -34,6 +34,7 @@ import {
   Link as LinkIcon,
   Maximize2,
   Trash2,
+  X,
 } from "@multica/ui/icons";
 import {
   useCallback,
@@ -133,8 +134,9 @@ export interface AttachmentProps {
    * "block" (default) renders each kind at full width, as a body renders it.
    * "card" is the form a list of standalone attachments lays out: an image
    * keeps its full size up to a height cap, any other file becomes a card.
+   * "composer-image" gives draft images a compact, removable preview.
    */
-  layout?: "block" | "card";
+  layout?: "block" | "card" | "composer-image" | "composer-inline-image";
   /** Card layout only — rendered after the file name, e.g. a version badge. */
   badge?: ReactNode;
   className?: string;
@@ -344,8 +346,7 @@ export function Attachment({
   const thumbnailPath = state.record?.thumbnail_url ?? "";
   const wantsThumbnail =
     kind === "image" &&
-    preferThumbnails &&
-    !editable &&
+    ((preferThumbnails && !editable) || layout === "composer-image" || layout === "composer-inline-image") &&
     !state.uploading &&
     !!state.attachmentId &&
     !!thumbnailPath &&
@@ -459,6 +460,88 @@ export function Attachment({
     ].filter((item) => !!item);
     return { contentActions };
   }, { content: !editable });
+
+  if (kind === "image" && layout === "composer-inline-image") {
+    const src = showThumbnail ? thumbnail.url : mediaUrl;
+    return (
+      <span
+        data-slot="composer-inline-image"
+        className={cn(
+          "relative mx-1 inline-grid size-[1em] place-items-center overflow-hidden rounded-sm border border-foreground/35 bg-surface-raised align-[-0.1em]",
+          selected && "outline-1 outline-offset-1 outline-ring",
+        )}
+        aria-busy={state.uploading || undefined}
+      >
+        {src ? (
+          <img
+            src={src}
+            alt={state.filename}
+            title={state.filename}
+            draggable={false}
+            onError={showThumbnail ? () => setFailedThumbnail(thumbnailPath) : undefined}
+          />
+        ) : state.uploading ? (
+          <Loader2 className="size-3 animate-spin" aria-label={t(($) => $.file_card.uploading, { filename: state.filename })} />
+        ) : (
+          <Eye className="size-3" aria-label={state.filename} />
+        )}
+      </span>
+    );
+  }
+
+  if (kind === "image" && layout === "composer-image") {
+    const src = showThumbnail ? thumbnail.url : mediaUrl;
+    const image = src && (
+      <img
+        src={src}
+        alt={state.filename}
+        draggable={false}
+        className="absolute inset-0 block size-full object-contain"
+        onError={showThumbnail ? () => setFailedThumbnail(thumbnailPath) : undefined}
+      />
+    );
+    return (
+      <div
+        data-slot="composer-image-preview"
+        className="group/composer-image flex shrink-0 items-start gap-1"
+        aria-busy={state.uploading || undefined}
+      >
+        <div
+          data-slot="composer-image-thumbnail"
+          className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-md border border-foreground/35 bg-surface-raised sm:size-20"
+        >
+          {!state.uploading && image ? (
+            <button
+              type="button"
+              aria-label={t(($) => $.image.view)}
+              onClick={openPreview}
+              className="absolute inset-0 block size-full cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              {image}
+            </button>
+          ) : image ?? (
+            state.uploading && (
+              <Loader2
+                className="size-4 animate-spin"
+                aria-label={t(($) => $.file_card.uploading, { filename: state.filename })}
+              />
+            )
+          )}
+        </div>
+        {onDelete && (
+          <button
+            type="button"
+            aria-label={t(($) => $.upload.remove)}
+            onClick={onDelete}
+            className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md border border-surface-border bg-surface text-foreground shadow-sm hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring pointer-fine:opacity-0 pointer-fine:group-hover/composer-image:opacity-100 pointer-fine:focus-visible:opacity-100"
+          >
+            <X aria-hidden className="size-3.5" />
+          </button>
+        )}
+        {preview.modal}
+      </div>
+    );
+  }
 
   if (kind === "image") {
     const openImageMenu = (event: MouseEvent<HTMLElement>) => {

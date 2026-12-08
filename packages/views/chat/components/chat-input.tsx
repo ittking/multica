@@ -17,6 +17,7 @@ import {
   useUploadGate,
   useComposerSubmit,
 } from "../../editor";
+import { ComposerImagePreviewContext } from "../../editor/extensions/image-view";
 import { PASTE_AS_FILE_THRESHOLD } from "../../editor/paste-as-file";
 import {
   useCoordinatedUploads,
@@ -381,6 +382,7 @@ export function ChatInput({
     uploads: draftUploads,
     attachments: draftAttachments,
     handleUpload,
+    removeUpload,
     gate,
     storageRefusal,
     dismissStorageRefusal,
@@ -388,6 +390,26 @@ export function ChatInput({
     resolveUploadTarget: () => makeUploadBinding(editorDraftKeyRef.current),
     liveRegistryKey: `chat:${loadedDraftKey}`,
   });
+
+  const [imagePreviewTarget, setImagePreviewTarget] = useState<HTMLDivElement | null>(null);
+  const commitEditorDraft = useCallback((markdown: string) => {
+    setIsEmpty(!markdown.trim());
+    // Read the loaded key: a pending upload can pin the editor to the
+    // previous draft while the user navigates to another session.
+    commitDraft(editorDraftKeyRef.current, markdown);
+  }, [commitDraft]);
+
+  const commitImageRemoval = useCallback(() => {
+    // Explicit removal is complete before a refresh or navigation can discard
+    // the debounced editor update.
+    const markdown = editorRef.current?.flushPendingUpdate();
+    if (markdown != null) commitEditorDraft(markdown);
+  }, [commitEditorDraft]);
+
+  const imagePreviewContext = useMemo(
+    () => ({ target: imagePreviewTarget, onRemove: commitImageRemoval }),
+    [imagePreviewTarget, commitImageRemoval],
+  );
 
   // Move the editor from the draft it holds to the draft that is selected.
   //
@@ -910,39 +932,38 @@ export function ChatInput({
             )}
           </div>
         )}
-        <div ref={editorAreaRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-2">
-          <ContentEditor
-            // See the editorKey / draftKey split note above — editor identity
-            // intentionally tracks neither the session nor the agent.
-            key={editorKey}
-            ref={editorRef}
-            value={inputDraft}
-            placeholder={placeholder}
-            onUpdate={(md) => {
-              setIsEmpty(!md.trim());
-              // The LOADED key, not the selected one: while an upload pins the
-              // document this fires for the source draft's body — including the
-              // upload's own completion dispatch.
-              commitDraft(editorDraftKeyRef.current, md);
-            }}
-            onSubmit={submit}
-            onUploadFile={uploadEnabled ? handleUpload : undefined}
-            pasteAsFileThreshold={PASTE_AS_FILE_THRESHOLD}
-            onUploadingChange={uploadGate.onUploadingChange}
-            attachments={draftAttachments}
-            debounceMs={100}
-            mentionMode={contextItems ? "context" : "default"}
-            mentionContextItems={contextItems}
-            enableSlashCommands
-            // The bubble menu carries the only affordance that can strip
-            // formatting — "Normal text" (setParagraph) plus the mark/list
-            // toggles. Once a `# ` input rule or a Markdown/HTML paste turns a
-            // line into a heading, chat has no other way to remove it, so
-            // without the bubble menu formatting can be created but never
-            // undone (MUL-5106).
-            showBubbleMenu
-          />
-        </div>
+        <div ref={setImagePreviewTarget} className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-2 empty:hidden" />
+        <ComposerImagePreviewContext.Provider value={imagePreviewContext}>
+          <div ref={editorAreaRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-2">
+            <ContentEditor
+              // See the editorKey / draftKey split note above — editor identity
+              // intentionally tracks neither the session nor the agent.
+              key={editorKey}
+              ref={editorRef}
+              value={inputDraft}
+              placeholder={placeholder}
+              onUpdate={commitEditorDraft}
+              onSubmit={submit}
+              onUploadFile={uploadEnabled ? handleUpload : undefined}
+              inlineImages
+              onImageUploadRemoved={removeUpload}
+              pasteAsFileThreshold={PASTE_AS_FILE_THRESHOLD}
+              onUploadingChange={uploadGate.onUploadingChange}
+              attachments={draftAttachments}
+              debounceMs={100}
+              mentionMode={contextItems ? "context" : "default"}
+              mentionContextItems={contextItems}
+              enableSlashCommands
+              // The bubble menu carries the only affordance that can strip
+              // formatting — "Normal text" (setParagraph) plus the mark/list
+              // toggles. Once a `# ` input rule or a Markdown/HTML paste turns a
+              // line into a heading, chat has no other way to remove it, so
+              // without the bubble menu formatting can be created but never
+              // undone (MUL-5106).
+              showBubbleMenu
+            />
+          </div>
+        </ComposerImagePreviewContext.Provider>
         <VoiceHud voice={voice} />
         <VoiceSetupDialog voice={voice} />
         <VoiceErrorRow voice={voice} className="mx-2 mb-1" />

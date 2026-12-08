@@ -123,15 +123,17 @@ describe("upload coordinator", () => {
     expect(__trackedUploadCountForTest()).toBe(0);
   });
 
-  it("does NOT call onSettled when aborted", async () => {
+  it("releases the awaiting caller without settling a cancelled upload", async () => {
     const { api } = abortableApi();
-    const settled: UploadOutcome[] = [];
+    const onSettled = vi.fn();
+    const onAbort = vi.fn();
 
-    startUpload({ clientUploadId: "c1", file: file(), api, onSettled: (o) => settled.push(o) });
+    startUpload({ clientUploadId: "c1", file: file(), api, onSettled, onAbort });
     abortUpload("c1");
     await tick();
 
-    expect(settled).toHaveLength(0);
+    expect(onAbort).toHaveBeenCalledOnce();
+    expect(onSettled).not.toHaveBeenCalled();
     expect(__trackedUploadCountForTest()).toBe(0);
   });
 
