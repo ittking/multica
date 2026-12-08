@@ -128,6 +128,7 @@ function renderList(
   );
   const view = render(makeUi(renderedSessions, activeSessionId));
   return {
+    unmount: view.unmount,
     onArchive,
     onSelectSession,
     onPrefetchSession,
@@ -137,6 +138,63 @@ function renderList(
 }
 
 const ARCHIVE_LABEL = enChat.list.archive;
+
+describe("ChatThreadList folder expansion", () => {
+  const groupedSessions = [
+    makeSession({ id: "work-chat", folder_id: "work" }),
+    makeSession({ id: "personal-chat", folder_id: "personal" }),
+    makeSession({ id: "ungrouped-chat" }),
+  ];
+  const folderControls = {
+    folders: [{ id: "work", name: "Work" }, { id: "personal", name: "Personal" }],
+    error: false,
+    chatAgents: [],
+    userId: "user-1",
+    creatingChat: false,
+    onCreateChat: vi.fn(),
+    onRetry: vi.fn(),
+    onAction: vi.fn(),
+    onDrop: vi.fn(),
+  };
+  const workFolder = () => screen.getByRole("button", { name: /^Work\s*\d$/ });
+  const personalFolder = () => screen.getByRole("button", { name: /^Personal\s*\d$/ });
+
+  it("opens only the active session's folder after remounting the list", () => {
+    const options = { renderedSessions: groupedSessions, folderControls };
+    const first = renderList("work-chat", options);
+    expect(workFolder()).toHaveAttribute("aria-expanded", "true");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(workFolder());
+    fireEvent.click(personalFolder());
+    expect(workFolder()).toHaveAttribute("aria-expanded", "false");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "true");
+
+    first.unmount();
+    renderList("work-chat", options);
+    expect(workFolder()).toHaveAttribute("aria-expanded", "true");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("starts closed and follows selection when session data arrives, changes, or clears", () => {
+    const { rerenderList } = renderList(null, { renderedSessions: [], folderControls });
+    expect(workFolder()).toHaveAttribute("aria-expanded", "false");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
+
+    rerenderList([], "work-chat");
+    rerenderList(groupedSessions, "work-chat");
+    expect(workFolder()).toHaveAttribute("aria-expanded", "true");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
+
+    rerenderList(groupedSessions, "personal-chat");
+    expect(workFolder()).toHaveAttribute("aria-expanded", "false");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "true");
+
+    rerenderList(groupedSessions, "ungrouped-chat");
+    expect(workFolder()).toHaveAttribute("aria-expanded", "false");
+    expect(personalFolder()).toHaveAttribute("aria-expanded", "false");
+  });
+});
 
 describe("ChatThreadList dates", () => {
   it("uses the session update time in both rows when the last message time is empty", () => {

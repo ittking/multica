@@ -181,7 +181,16 @@ export function ChatThreadList({
   const [confirmingStopId, setConfirmingStopId] = useState<string | null>(null);
   const [stoppingTaskId, setStoppingTaskId] = useState<string | null>(null);
   const [renamingRow, setRenamingRow] = useState<string | null>(null);
-  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
+  const activeFolderId = historySessions.find((session) => session.id === activeSessionId)?.folder_id ?? null;
+  const [folderExpansion, setFolderExpansion] = useState(() => ({
+    activeFolderId,
+    expanded: new Set(activeFolderId ? [activeFolderId] : []),
+  }));
+  // Restore the default when selection moves to another folder or when its
+  // membership arrives after the chat route has already been restored.
+  if (folderExpansion.activeFolderId !== activeFolderId) {
+    setFolderExpansion({ activeFolderId, expanded: new Set(activeFolderId ? [activeFolderId] : []) });
+  }
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const groupedSessions = useMemo(() => {
     const grouped = new Map<string, ChatSession[]>();
@@ -714,7 +723,7 @@ export function ChatThreadList({
       )}
       {folderControls.folders.map((folder) => {
         const children = groupedSessions.get(folder.id) ?? [];
-        const expanded = expandedFolders.has(folder.id);
+        const expanded = folderExpansion.expanded.has(folder.id);
         const Icon = expanded ? FolderOpen : Folder;
         return (
           <section key={folder.id} data-chat-folder={folder.id} className="mb-1">
@@ -742,11 +751,11 @@ export function ChatThreadList({
                 type="button"
                 aria-expanded={expanded}
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left text-body hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring"
-                onClick={() => setExpandedFolders((previous) => {
-                  const next = new Set(previous);
+                onClick={() => setFolderExpansion((previous) => {
+                  const next = new Set(previous.expanded);
                   if (next.has(folder.id)) next.delete(folder.id);
                   else next.add(folder.id);
-                  return next;
+                  return { ...previous, expanded: next };
                 })}
               >
                 {expanded ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
