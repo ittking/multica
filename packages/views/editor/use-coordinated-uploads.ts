@@ -218,7 +218,7 @@ export interface CoordinatedUploads {
    * Optional only for a caller with no editor placeholder to match.
    */
   handleUpload: (file: File, uploadId?: string) => Promise<UploadResult | null>;
-  /** Drop a placeholder (dismiss a failure / interrupted). */
+  /** Drop a placeholder and cancel its upload if it is still running. */
   removeUpload: (clientUploadId: string) => void;
   /**
    * The last file the attachment storage limit refused (MUL-9489), shown by
@@ -355,6 +355,7 @@ export function useCoordinatedUploads(
           uploadId: u.clientUploadId,
           filename: u.filename,
           size: u.size,
+          contentType: u.contentType,
         });
         if (landed === true) rebuiltUploadIdsRef.current.add(u.clientUploadId);
         return landed !== true;
@@ -426,6 +427,7 @@ export function useCoordinatedUploads(
           file,
           api,
           ctx: { issueId, commentId, chatSessionId },
+          onAbort: () => resolve(null),
           onSettled: (outcome) => {
             if (outcome.status === "uploaded") {
               if (target) {
@@ -506,14 +508,14 @@ export function useCoordinatedUploads(
     (clientUploadId: string) => {
       // Defensive cancel for a placeholder removed while still in flight: its
       // request has no destination left, so don't let it run to completion.
-      // Today's chips expose ✕ only for failed/interrupted entries, so this
-      // fires only if a future caller removes an `uploading` one. Guarded on
-      // OUR tracking so a stray id can never abort another surface's upload.
-      const tracked = binding ? binding.getUploads() : localUploadsRef.current;
+      // The document being edited can still belong to the previous chat
+      // while its upload is in flight.
+      const target = binding ? (resolveUploadTargetRef.current?.() ?? binding) : undefined;
+      const tracked = target ? target.getUploads() : localUploadsRef.current;
       if (tracked.some((u) => u.clientUploadId === clientUploadId && u.status === "uploading")) {
         abortUpload(clientUploadId);
       }
-      if (binding) binding.removeUpload(clientUploadId);
+      if (target) target.removeUpload(clientUploadId);
       else setLocalUploads((prev) => prev.filter((u) => u.clientUploadId !== clientUploadId));
     },
     [binding],
