@@ -771,13 +771,13 @@ export function ChatThreadList({
               <button
                 type="button"
                 aria-expanded={expanded}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left text-body hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left text-label text-muted-foreground hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring"
                 onClick={() => folderControls.onToggleFolder(folder.id)}
               >
                 {expanded ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
-                <Icon className="size-4 shrink-0 text-muted-foreground" />
+                <Icon className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-                <span className="text-caption tabular-nums text-muted-foreground">{children.length}</span>
+                <span className="text-caption tabular-nums">{children.length}</span>
               </button>
               <DropdownMenu>
                 <DropdownMenuTrigger render={<IconButton variant="ghost" size="icon-sm" label={t(($) => $.folders.actions, { name: folder.name })} />}>
@@ -811,7 +811,7 @@ export function ChatThreadList({
           </section>
         );
       })}
-      <h2 className="px-2 pb-1 pt-2 text-caption font-medium text-muted-foreground">
+      <h2 className="px-2 pb-1 pt-2 text-micro font-normal text-muted-foreground">
         {t(($) => $.folders.recent)}
       </h2>
     </>
