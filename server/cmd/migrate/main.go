@@ -140,6 +140,9 @@ var pgBigmOperatorClass = extensionOperatorClass{
 // they are still pending: a fresh self-hosted install, which is exactly where an
 // interrupted build would otherwise leave a permanently unusable index.
 var concurrentIndexCleanups = map[string]string{
+	"794_issue_notify_cursor_workspace_idx":                     "idx_issue_notify_cursor_workspace_id",
+	"793_issue_notify_cursor_pending_idx":                       "idx_issue_notify_cursor_pending_since",
+	"790_project_folder_parent_name_idx":                        "uq_project_folder_parent_name",
 	"786_chat_folder_creator_idx":                               "chat_folder_creator_idx",
 	"785_chat_session_folder_idx":                               "chat_session_folder_idx",
 	"784_chat_folder_owner_idx":                                 "chat_folder_owner_idx",
@@ -460,6 +463,7 @@ var concurrentIndexCleanups = map[string]string{
 // the retry, while a bare CREATE would stay wedged on "already exists"; both
 // cases need direction-specific cleanup before the rollback can retry safely.
 var concurrentDownIndexCleanups = map[string]string{
+	"791_project_folder_drop_workspace_name_idx":            "uq_project_folder_workspace_name",
 	"740_task_usage_hourly_drop_legacy_key":                 "uq_task_usage_hourly_key",
 	"741_task_usage_hourly_dirty_drop_legacy_key":           "uq_task_usage_hourly_dirty_key",
 	"730_drop_remote_app_connection_owner_idx":              "uq_remote_app_connection_owner",
