@@ -8,7 +8,7 @@ describe("JumpToLatestButton", () => {
     render(<JumpToLatestButton onClick={onClick} label="Jump to latest" />);
 
     const button = screen.getByRole("button", { name: "Jump to latest" });
-    expect(button).toHaveClass("rounded-full");
+    expect(button).toHaveClass("rounded-full", "shadow-none");
     expect(button).not.toHaveTextContent("Jump to latest");
     expect(button.querySelector("[data-jump-count]")).toBeNull();
 
