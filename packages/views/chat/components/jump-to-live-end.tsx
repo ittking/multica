@@ -130,7 +130,7 @@ export function useJumpToLiveEnd(
   return { visible, hasNewReply, jump };
 }
 
-const FLOATING = "rounded-full bg-background shadow-menu dark:bg-background dark:hover:bg-muted";
+const FLOATING = "rounded-full bg-background shadow-control dark:bg-background dark:hover:bg-muted";
 
 export function JumpToLiveEndButton({
   hasNewReply,

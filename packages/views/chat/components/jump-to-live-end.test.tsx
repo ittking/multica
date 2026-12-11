@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { JUMP_MAX_FRAMES, useJumpToLiveEnd } from "./jump-to-live-end";
+import { JUMP_MAX_FRAMES, JumpToLiveEndButton, useJumpToLiveEnd } from "./jump-to-live-end";
 
 let rafCallbacks: FrameRequestCallback[] = [];
 
@@ -84,6 +84,11 @@ afterEach(() => {
 const toBottom = (el: HTMLElement) => {
   el.scrollTop = el.scrollHeight - el.clientHeight;
 };
+
+it("uses the control shadow on the chat jump button", () => {
+  render(<JumpToLiveEndButton hasNewReply={false} onClick={() => {}} />);
+  expect(screen.getByRole("button")).toHaveClass("shadow-control");
+});
 
 describe("useJumpToLiveEnd", () => {
   it("shows only when the reader is more than a screen above the live end", () => {

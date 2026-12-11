@@ -1672,6 +1672,7 @@ describe("IssueDetail (shared)", () => {
       const archive = await screen.findByRole("button", { name: enInbox.context_menu.archive });
       expect(archive.closest("header")).toBeNull();
       const bar = archive.closest<HTMLElement>("[data-inbox-bar]")!;
+      expect(bar).toHaveClass("shadow-control");
       expect(bar.closest("[data-composer-dock]")).not.toBeNull();
       expect(within(bar).queryByText(enInbox.labels.commented)).toBeNull();
       expect(within(bar).getByText(enIssues.status.in_progress)).toBeInTheDocument();
